@@ -2,7 +2,15 @@ import React, { useState } from 'react';
 import { api, setAuthToken } from '../api/client.js';
 import { ArrowLeftIcon, BrainIcon } from './Icons.jsx';
 
+const DEFAULT_TRACKS = [
+  'B.Tech (Engineering)',
+  'GATE CS (2024 & 2025)',
+  'Intermediate (Inter 11-12)',
+  'School Foundation',
+];
+
 export default function AuthGate({ tracks = [], selectedRole = 'user', onBack, onAuthenticated }) {
+  const trackOptions = tracks && tracks.length > 0 ? tracks : DEFAULT_TRACKS;
   const isAdminPortal = selectedRole === 'admin';
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [identifier, setIdentifier] = useState('');
@@ -174,9 +182,11 @@ export default function AuthGate({ tracks = [], selectedRole = 'user', onBack, o
                     onChange={(e) => setPreferredTrack(e.target.value)}
                     className="w-full rounded-lg border border-hairline bg-deepest px-3 py-2 text-sm text-ink outline-none transition-colors duration-150 ease-ui focus:border-accent"
                   >
-                    <option value="All Tracks">All Tracks</option>
-                    {tracks.map((t) => (
-                      <option key={t} value={t}>
+                    <option value="All Tracks" className="bg-surface text-ink">
+                      All Tracks
+                    </option>
+                    {trackOptions.map((t) => (
+                      <option key={t} value={t} className="bg-surface text-ink">
                         {t}
                       </option>
                     ))}
