@@ -17,10 +17,10 @@ import StatCard from '../components/StatCard.jsx';
 import { ArrowLeftIcon, RefreshIcon, SparkIcon } from '../components/Icons.jsx';
 
 const STRATEGY_META = {
-  active_eig: { label: 'Adaptive (Active EIG)', short: 'Active EIG', color: '#059669' },
-  uncertainty: { label: 'Uncertainty Sampling', short: 'Uncertainty', color: '#064e3b' },
-  linear: { label: 'Linear Baseline', short: 'Linear', color: '#d97706' },
-  random: { label: 'Random Quiz', short: 'Random', color: '#94a3b8' },
+  active_eig: { label: 'Adaptive (Active EIG)', short: 'Active EIG', color: '#4cc38a' },
+  uncertainty: { label: 'Uncertainty Sampling', short: 'Uncertainty', color: '#a1a1a6' },
+  linear: { label: 'Linear Baseline', short: 'Linear', color: '#d99b26' },
+  random: { label: 'Random Quiz', short: 'Random', color: '#52525b' },
 };
 
 export default function BenchmarkPage({ onBack }) {
@@ -35,8 +35,8 @@ export default function BenchmarkPage({ onBack }) {
     try {
       const res = await api.runBenchmark({
         test_ratio: 0.2,
-        n_sim_students: 36,
-        horizon: 12,
+        n_sim_students: 20,
+        horizon: 10,
         seed: isRefresh ? Math.floor(Math.random() * 10000) : 42,
       });
       setData(res);
@@ -62,7 +62,18 @@ export default function BenchmarkPage({ onBack }) {
   }
 
   if (error || !data) {
-    return <div className="card border-danger-border bg-danger-soft p-6 text-sm text-danger">{error}</div>;
+    return (
+      <div className="card border-danger-border bg-danger-soft p-6 text-sm text-danger">
+        <p>{error || 'Benchmark returned no data.'}</p>
+        <button
+          type="button"
+          onClick={() => runSim(false)}
+          className="mt-3 rounded-lg border border-hairline-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised"
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
 
   const rm = data.response_metrics;

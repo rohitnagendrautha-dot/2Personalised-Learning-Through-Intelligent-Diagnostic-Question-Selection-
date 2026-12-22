@@ -80,6 +80,7 @@ class DiagnosticMLService:
             ),
         )
         self.seeded_session_id: str | None = None
+        self._benchmark_cache: dict[tuple[Any, ...], dict[str, Any]] = {}
         if not self.cloud_only:
             self._init_schema()
         self._seed_admin_user()
@@ -1326,6 +1327,9 @@ class DiagnosticMLService:
         horizon: int = 10,
         seed: int = 42,
     ) -> dict[str, Any]:
+        cache_key = (round(test_ratio, 3), int(n_sim_students), int(horizon), int(seed), len(self.dataset.questions))
+        if cache_key in self._benchmark_cache:
+            return self._benchmark_cache[cache_key]
         report = run_full_evaluation(
             dataset=self.dataset,
             test_ratio=test_ratio,
@@ -1333,7 +1337,9 @@ class DiagnosticMLService:
             horizon=horizon,
             seed=seed,
         )
-        return report.to_dict()
+        result = report.to_dict()
+        self._benchmark_cache[cache_key] = result
+        return result
 
     def get_admin_overview(self) -> dict[str, Any]:
         if self.cloud_only:
