@@ -13,7 +13,8 @@ from __future__ import annotations
 
 import math
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 from ml.data_loader import DiagnosticDataset, QuestionRecord, ResponseRecord
 from ml.knowledge_tracing import KnowledgeTracer, StudentKnowledgeState, binary_entropy
@@ -42,6 +43,7 @@ class SelectionDecision:
     total_score: float
     predicted_p_correct: float
     explanation: str
+    projected_candidates: list[dict[str, Any]] = field(default_factory=list)
 
 
 class ActiveDiagnosticSelector:
@@ -127,14 +129,15 @@ class ActiveDiagnosticSelector:
                 if alt:
                     pool = alt
 
-        # 2. Encourage covering every subject at least once before repeating subjects
+        # 2. Encourage covering every subject in the active candidate pool before repeating
         if self.constraints.require_unseen_subjects_first:
             assessed_subjects = {
                 self.dataset.questions_by_id[qid].subject
                 for qid in answered_ids
                 if qid in self.dataset.questions_by_id
             }
-            if len(assessed_subjects) < len(self.dataset.subjects):
+            candidate_subjects = {q.subject for q in pool}
+            if not candidate_subjects.issubset(assessed_subjects):
                 unseen = [q for q in pool if q.subject not in assessed_subjects]
                 if unseen:
                     pool = unseen
@@ -170,15 +173,23 @@ class ActiveDiagnosticSelector:
         answered_ids: set[str] | None = None,
         student_history: list[ResponseRecord] | None = None,
         strategy: str = "active_eig",
+        track_filter: str | None = None,
         subject_filter: str | None = None,
+        subject_filters: list[str] | None = None,
         seed: int | None = None,
     ) -> SelectionDecision | None:
         """Select the single most informative unanswered question."""
         seen = answered_ids if answered_ids is not None else {qid for qid, _ in state.observations}
+        allowed_subjects = (
+            set(subject_filters)
+            if subject_filters
+            else ({subject_filter} if subject_filter and subject_filter != "All Subjects" else None)
+        )
         candidates = [
             q for q in self.dataset.questions
             if q.question_id not in seen
-            and (not subject_filter or subject_filter == "All Subjects" or q.subject == subject_filter)
+            and (not track_filter or track_filter == "All Tracks" or q.track == track_filter)
+            and (allowed_subjects is None or q.subject in allowed_subjects)
         ]
         if not candidates:
             return None
@@ -236,7 +247,7 @@ class ActiveDiagnosticSelector:
             misc_probe = self._misconception_probe_value(q, history)
             scored_rows.append((q, eig, unc, cov, misc_probe, p_corr))
 
-        best: SelectionDecision | None = None
+        ranked_candidates: list[SelectionDecision] = []
         for q, eig, unc, cov, misc_probe, p_corr in scored_rows:
             norm_eig = eig / max_eig
             if strat == "uncertainty":
@@ -257,8 +268,8 @@ class ActiveDiagnosticSelector:
                     f"uncertainty={unc:.2f}, coverage={cov:.2f}, misconception_probe={misc_probe:.2f}."
                 )
 
-            if best is None or total > best.total_score:
-                best = SelectionDecision(
+            ranked_candidates.append(
+                SelectionDecision(
                     question=q,
                     strategy=strat,
                     expected_information_gain=round(eig, 5),
@@ -269,4 +280,32 @@ class ActiveDiagnosticSelector:
                     predicted_p_correct=round(p_corr, 4),
                     explanation=reason,
                 )
-        return best
+            )
+
+        ranked_candidates.sort(key=lambda d: d.total_score, reverse=True)
+        top_decision = ranked_candidates[0]
+        projected = [
+            {
+                "question_id": d.question.question_id,
+                "subject": d.question.subject,
+                "concept_name": d.question.concept_name,
+                "difficulty_b": round(self.kt.irt.get_item_params(d.question.question_id).difficulty, 2),
+                "predicted_p_correct": d.predicted_p_correct,
+                "expected_information_gain": d.expected_information_gain,
+                "total_score": d.total_score,
+                "selected": idx == 0,
+            }
+            for idx, d in enumerate(ranked_candidates[:3])
+        ]
+        return SelectionDecision(
+            question=top_decision.question,
+            strategy=top_decision.strategy,
+            expected_information_gain=top_decision.expected_information_gain,
+            uncertainty_score=top_decision.uncertainty_score,
+            coverage_score=top_decision.coverage_score,
+            misconception_probe_score=top_decision.misconception_probe_score,
+            total_score=top_decision.total_score,
+            predicted_p_correct=top_decision.predicted_p_correct,
+            explanation=top_decision.explanation,
+            projected_candidates=projected,
+        )

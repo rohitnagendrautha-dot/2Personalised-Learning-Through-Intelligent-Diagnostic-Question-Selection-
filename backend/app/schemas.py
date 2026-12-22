@@ -43,6 +43,7 @@ class ConceptsResponse(BaseModel):
 
 class QuestionCatalogItem(BaseModel):
     question_id: str
+    track: str = "School Foundation"
     subject: str
     concept_id: str
     concept_name: str

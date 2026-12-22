@@ -30,6 +30,7 @@ class QuestionItem:
     correct_option: str
     explanation: str
     misconception_map: dict[str, MisconceptionInfo]
+    track: str = "School Foundation"
     difficulty_prior: float = 0.0
     discrimination_prior: float = 1.3
     historical_summary: dict[str, Any] = field(default_factory=dict)
@@ -125,6 +126,7 @@ def _validate_question_row(row: dict[str, str], row_num: int) -> QuestionItem:
 
     return QuestionItem(
         question_id=qid,
+        track=(row.get("track") or "School Foundation").strip(),
         subject=row["subject"].strip(),
         concept_id=row["concept_id"].strip(),
         concept_name=row["concept_name"].strip(),
@@ -166,6 +168,7 @@ def load_dataset(
                     "concept_id": item.concept_id,
                     "concept_name": item.concept_name,
                     "subject": item.subject,
+                    "track": item.track,
                     "question_ids": [],
                     "misconception_ids": set(),
                 }

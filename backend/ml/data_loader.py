@@ -58,6 +58,7 @@ class QuestionRecord:
     correct_option: str
     explanation: str
     misconception_map: dict[str, MisconceptionRecord]
+    track: str = "General"
     difficulty_prior: float = 0.0
     discrimination_prior: float = 1.3
     historical_summary: dict[str, Any] = field(default_factory=dict)
@@ -91,6 +92,8 @@ class DiagnosticDataset:
     misconceptions: dict[str, MisconceptionRecord]
     subjects: list[str]
     source: str  # "eedi_raw" | "canonical_csv" | "synthetic_cache" | "synthetic_generated"
+    tracks: list[str] = field(default_factory=list)
+    track_subjects: dict[str, list[str]] = field(default_factory=dict)
 
     def get_question(self, question_id: str) -> QuestionRecord:
         return self.questions_by_id[question_id]
@@ -280,6 +283,8 @@ def _load_real_eedi_dataset(
         misconceptions=misconceptions,
         subjects=sorted(subjects_set),
         source="eedi_raw",
+        tracks=["General"],
+        track_subjects={"General": sorted(subjects_set)},
     )
 
 
@@ -294,6 +299,7 @@ def _load_canonical_csv(
     concepts: dict[str, dict[str, Any]] = {}
     misconceptions: dict[str, MisconceptionRecord] = {}
     subjects_set: set[str] = set()
+    track_subjects_map: dict[str, set[str]] = defaultdict(set)
 
     with questions_path.open("r", encoding="utf-8", newline="") as f:
         for row in csv.DictReader(f):
@@ -332,8 +338,10 @@ def _load_canonical_csv(
                 except json.JSONDecodeError:
                     hist_summary = {}
 
+            track_val = (row.get("track") or "School Foundation").strip()
             q_rec = QuestionRecord(
                 question_id=qid,
+                track=track_val,
                 subject=row["subject"].strip(),
                 concept_id=row["concept_id"].strip(),
                 concept_name=row["concept_name"].strip(),
@@ -349,11 +357,13 @@ def _load_canonical_csv(
             questions.append(q_rec)
             questions_by_id[qid] = q_rec
             subjects_set.add(q_rec.subject)
+            track_subjects_map[track_val].add(q_rec.subject)
             if q_rec.concept_id not in concepts:
                 concepts[q_rec.concept_id] = {
                     "concept_id": q_rec.concept_id,
                     "concept_name": q_rec.concept_name,
                     "subject": q_rec.subject,
+                    "track": track_val,
                     "question_ids": [],
                     "misconception_ids": set(),
                 }
@@ -393,6 +403,7 @@ def _load_canonical_csv(
                     )
                 )
 
+    ordered_tracks = sorted(track_subjects_map.keys())
     return DiagnosticDataset(
         questions=questions,
         questions_by_id=questions_by_id,
@@ -401,6 +412,8 @@ def _load_canonical_csv(
         misconceptions=misconceptions,
         subjects=sorted(subjects_set),
         source=source,
+        tracks=ordered_tracks,
+        track_subjects={t: sorted(track_subjects_map[t]) for t in ordered_tracks},
     )
 
 

@@ -1,44 +1,63 @@
 import React from 'react';
-import { BrainIcon, ChartIcon, ClipboardIcon, LabIcon, SparkIcon } from './Icons.jsx';
+import { ArrowLeftIcon, BrainIcon, ChartIcon, ClipboardIcon, LabIcon, SparkIcon } from './Icons.jsx';
 
-const NAV_ITEMS = [
+const BASE_NAV_ITEMS = [
   { id: 'quiz', label: 'Adaptive Quiz', short: 'Quiz', icon: SparkIcon },
-  { id: 'report', label: 'Pathway & Report', short: 'Report', icon: ClipboardIcon },
+  { id: 'report', label: 'Pathway', short: 'Report', icon: ClipboardIcon },
   { id: 'benchmark', label: 'Benchmark', short: 'Bench', icon: LabIcon },
-  { id: 'dashboard', label: 'Misconception Hub', short: 'Hub', icon: ChartIcon },
+  { id: 'dashboard', label: 'Misconceptions', short: 'Hub', icon: ChartIcon },
 ];
 
 export default function Navbar({
   activeTab,
   onSelectTab,
+  canGoBack,
+  onGoBack,
+  currentUser,
+  onLogout,
   hasReport,
   backendStatus,
   datasetSource,
   seededSessionId,
   onOpenSeededReport,
 }) {
+  const isAdmin = currentUser?.role === 'admin';
+  const navItems = isAdmin
+    ? [{ id: 'admin', label: 'Admin', short: 'Admin', icon: ChartIcon }, ...BASE_NAV_ITEMS]
+    : BASE_NAV_ITEMS;
+
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 border-b border-hairline bg-deepest/95 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-600 to-teal-500 text-white shadow-sm">
-            <BrainIcon className="h-5 w-5" />
+          {canGoBack ? (
+            <button
+              type="button"
+              onClick={onGoBack}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-raised px-2.5 text-xs font-medium text-ink-secondary transition-colors duration-150 ease-ui hover:border-hairline-strong hover:text-ink"
+              title="Go back"
+            >
+              <ArrowLeftIcon className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Back</span>
+            </button>
+          ) : null}
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-hairline-strong bg-raised text-ink">
+            <BrainIcon className="h-4 w-4" />
           </div>
-          <div>
+          <div className="leading-tight">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-bold tracking-tight text-slate-900">DiagnostiQ</span>
-              <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">
-                PS-EDU-04
-              </span>
+              <span className="text-[15px] font-medium text-ink">DiagnostiQ</span>
+              {datasetSource ? (
+                <span className="hidden font-mono text-[11px] text-ink-muted sm:inline">
+                  {datasetSource}
+                </span>
+              ) : null}
             </div>
-            <p className="text-[11px] text-slate-500">
-              Active EIG · BKT + 2PL IRT {datasetSource ? `· ${datasetSource}` : ''}
-            </p>
           </div>
         </div>
 
-        <nav className="flex items-center gap-1 rounded-xl bg-slate-100 p-1" aria-label="Primary navigation">
-          {NAV_ITEMS.map((item) => {
+        <nav className="flex items-center gap-1" aria-label="Primary navigation">
+          {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             const isDisabled = item.id === 'report' && !hasReport && !seededSessionId;
@@ -48,15 +67,15 @@ export default function Navbar({
                 type="button"
                 disabled={isDisabled}
                 onClick={() => onSelectTab(item.id)}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition sm:text-sm ${
+                className={`flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors duration-150 ease-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   isActive
-                    ? 'bg-white text-brand-700 shadow-sm'
+                    ? 'bg-raised text-ink ring-1 ring-inset ring-hairline-strong'
                     : isDisabled
-                      ? 'cursor-not-allowed text-slate-400'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'cursor-not-allowed text-ink-muted/50'
+                      : 'text-ink-secondary hover:bg-surface hover:text-ink'
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className={`h-4 w-4 ${isActive ? 'text-accent' : 'text-ink-muted'}`} />
                 <span className="hidden md:inline">{item.label}</span>
                 <span className="md:hidden">{item.short}</span>
               </button>
@@ -64,28 +83,45 @@ export default function Navbar({
           })}
         </nav>
 
-        <div className="flex items-center gap-2.5">
-          {seededSessionId && activeTab !== 'report' ? (
+        <div className="flex items-center gap-3">
+          {seededSessionId && activeTab !== 'report' && !isAdmin ? (
             <button
               type="button"
               onClick={onOpenSeededReport}
-              className="hidden rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 transition hover:bg-brand-100 sm:inline-flex"
+              className="hidden h-8 items-center rounded-lg border border-hairline bg-surface px-3 text-xs font-medium text-ink-secondary transition-colors duration-150 ease-ui hover:border-hairline-strong hover:text-ink sm:inline-flex"
             >
-              Demo Report
+              Demo report
             </button>
           ) : null}
-          <div className="hidden items-center gap-1.5 text-xs font-medium text-slate-500 lg:flex">
+
+          <div className="hidden items-center gap-1.5 font-mono text-xs text-ink-muted lg:flex">
             <span
-              className={`h-2 w-2 rounded-full ${
+              className={`h-1.5 w-1.5 rounded-full ${
                 backendStatus === 'ok'
-                  ? 'bg-emerald-500'
+                  ? 'bg-accent'
                   : backendStatus === 'offline'
-                    ? 'bg-rose-500'
-                    : 'bg-amber-400'
+                    ? 'bg-danger'
+                    : 'bg-warn'
               }`}
             />
-            <span>{backendStatus === 'ok' ? 'Engine Online' : backendStatus === 'offline' ? 'Offline' : 'Connecting'}</span>
+            <span>{backendStatus === 'ok' ? 'Online' : backendStatus === 'offline' ? 'Offline' : 'Connecting'}</span>
           </div>
+
+          {currentUser ? (
+            <div className="flex items-center gap-2 border-l border-hairline pl-3">
+              <div className="hidden text-right leading-tight sm:block">
+                <p className="max-w-[120px] truncate text-xs font-medium text-ink">{currentUser.username}</p>
+                <p className="font-mono text-[11px] text-ink-muted">{currentUser.role}</p>
+              </div>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="h-8 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-ink-secondary transition-colors duration-150 ease-ui hover:border-hairline-strong hover:text-ink"
+              >
+                Log out
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
     </header>

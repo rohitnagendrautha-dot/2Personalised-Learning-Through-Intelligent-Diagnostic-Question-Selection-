@@ -17,11 +17,11 @@ def test_full_diagnostic_session_lifecycle(tmp_path: Path) -> None:
         # 1. Health & catalog
         health = client.get("/api/health")
         assert health.status_code == 200
-        assert health.json()["questions_loaded"] == 48
+        assert health.json()["questions_loaded"] == 120
 
         concepts = client.get("/api/concepts")
         assert concepts.status_code == 200
-        assert len(concepts.json()["concepts"]) == 12
+        assert len(concepts.json()["concepts"]) == 28
 
         questions = client.get("/api/questions", params={"subject": "Fractions & Decimals"})
         assert questions.status_code == 200

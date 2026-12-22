@@ -1,9 +1,29 @@
 const API_BASE = import.meta.env.VITE_API_BASE || '';
+const TOKEN_KEY = 'diagnostiq_token';
+
+export function getAuthToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setAuthToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 async function request(path, options = {}) {
+  const token = getAuthToken();
   const res = await fetch(`${API_BASE}${path}`, {
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
     ...options,
@@ -17,13 +37,40 @@ async function request(path, options = {}) {
     } catch {
       // ignore non-JSON error body
     }
-    throw new Error(detail);
+    const err = new Error(detail);
+    err.status = res.status;
+    throw err;
   }
   return res.json();
 }
 
 export const api = {
-  // Exact diagnostic endpoints backed by backend/ml/
+  // Authentication endpoints
+  register: (payload) =>
+    request('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  login: (payload) =>
+    request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getMe: () => request('/auth/me'),
+
+  // Admin dashboard endpoints (requires admin Bearer token)
+  getAdminOverview: () => request('/admin/overview'),
+  getAdminUsers: () => request('/admin/users'),
+  getAdminUserInsights: (userId) => request(`/admin/users/${encodeURIComponent(userId)}/insights`),
+
+  // Custom question endpoint
+  addCustomQuestion: (payload) =>
+    request('/questions/custom', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  // Diagnostic endpoints backed by backend/ml/
   health: () => request('/health'),
   getConcepts: () => request('/concepts'),
   startSession: (payload) =>
@@ -48,7 +95,7 @@ export const api = {
   getQuestions: (params = {}) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
-      if (v) qs.set(k, v);
+      if (v && v !== 'All Tracks' && v !== 'All Subjects') qs.set(k, v);
     });
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return request(`/api/questions${suffix}`);

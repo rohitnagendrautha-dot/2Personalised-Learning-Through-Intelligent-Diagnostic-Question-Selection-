@@ -18,7 +18,13 @@ def test_health_concepts_and_startup_seed(tmp_path: Path) -> None:
         assert h.headers.get("access-control-allow-origin") == "http://localhost:5173"
         health = h.json()
         assert health["status"] == "ok"
-        assert health["questions_loaded"] == 48
+        assert health["questions_loaded"] == 120
+        assert set(health["tracks"]) == {
+            "B.Tech (Engineering)",
+            "GATE CS (2024 & 2025)",
+            "Intermediate (Inter 11-12)",
+            "School Foundation",
+        }
         assert health["seeded_session_id"] is not None
 
         # Seeded session report should already exist on fresh startup
@@ -31,7 +37,7 @@ def test_health_concepts_and_startup_seed(tmp_path: Path) -> None:
         c = client.get("/concepts")
         assert c.status_code == 200
         body = c.json()
-        assert body["total_concepts"] == 12
+        assert body["total_concepts"] == 28
         first = body["concepts"][0]
         assert "bkt_parameters" in first
         assert "mastery_thresholds" in first
@@ -163,3 +169,180 @@ def test_evaluate_benchmark_endpoint(tmp_path: Path) -> None:
         assert body["distractor_metrics"]["mrr"] > body["distractor_metrics"]["random_baseline_mrr"]
         assert len(body["convergence_summary"]) == 4
         assert len(body["convergence_curves"]) == 8
+
+
+def test_track_and_multi_subject_selection(tmp_path: Path) -> None:
+    app = create_app(db_path=tmp_path / "diag_tracks.db")
+    with TestClient(app) as client:
+        # 1. B.Tech custom multi-subject session
+        chosen_subjects = ["Data Structures & Algorithms", "Computer Networks"]
+        start = client.post(
+            "/sessions/start",
+            json={
+                "learner_name": "BTech Student",
+                "track_filter": "B.Tech (Engineering)",
+                "subject_filters": chosen_subjects,
+                "max_questions": 4,
+                "strategy": "active_eig",
+            },
+        )
+        assert start.status_code == 201
+        data = start.json()
+        sid = data["session_id"]
+        q = data["next_question"]
+        assert q["track"] == "B.Tech (Engineering)"
+        assert q["subject"] in chosen_subjects
+
+        # Answer and verify next adaptive question also stays within chosen subjects
+        ans = client.post(
+            f"/sessions/{sid}/answer",
+            json={"question_id": q["question_id"], "selected_option": "A"},
+        )
+        assert ans.status_code == 200
+        nxt = ans.json()["next_question"]
+        assert nxt["track"] == "B.Tech (Engineering)"
+        assert nxt["subject"] in chosen_subjects
+
+        # 2. Intermediate (Inter 11-12) single-subject session
+        inter = client.post(
+            "/sessions/start",
+            json={
+                "learner_name": "Inter Student",
+                "track_filter": "Intermediate (Inter 11-12)",
+                "subject_filters": ["Inter Physics"],
+                "max_questions": 4,
+                "strategy": "active_eig",
+            },
+        )
+        assert inter.status_code == 201
+        assert inter.json()["next_question"]["track"] == "Intermediate (Inter 11-12)"
+        assert inter.json()["next_question"]["subject"] == "Inter Physics"
+
+        # 3. GATE CS (2024 & 2025) track + projected_candidates check
+        gate = client.post(
+            "/sessions/start",
+            json={
+                "learner_name": "GATE Aspirant",
+                "track_filter": "GATE CS (2024 & 2025)",
+                "max_questions": 4,
+                "strategy": "active_eig",
+            },
+        )
+        assert gate.status_code == 201
+        gq = gate.json()["next_question"]
+        assert gq["track"] == "GATE CS (2024 & 2025)"
+        projected = gq["selection_rationale"]["projected_candidates"]
+        assert 1 <= len(projected) <= 3
+        assert projected[0]["selected"] is True
+
+
+def test_login_phase_and_custom_question(tmp_path: Path) -> None:
+    from app.config import ADMIN_EMAIL, ADMIN_PASSWORD
+
+    app = create_app(db_path=tmp_path / "diag_login.db")
+    with TestClient(app) as client:
+        # 1. Self-register learner account -> role='user' + JWT token
+        reg_res = client.post(
+            "/auth/register",
+            json={
+                "username": "rohit_learner",
+                "email": "rohit@example.com",
+                "password": "password123",
+                "learning_goal": "Master OS deadlocks and graph algorithms",
+                "preferred_track": "B.Tech (Engineering)",
+                "preferred_subjects": ["OS & DBMS"],
+            },
+        )
+        assert reg_res.status_code == 201
+        reg_body = reg_res.json()
+        user_token = reg_body["token"]
+        user = reg_body["user"]
+        assert user["username"] == "rohit_learner"
+        assert user["role"] == "user"
+        assert user["preferred_track"] == "B.Tech (Engineering)"
+
+        # 2. Authenticate with wrong password -> 401
+        bad_login = client.post(
+            "/auth/login",
+            json={"identifier": "rohit@example.com", "password": "wrongpassword"},
+        )
+        assert bad_login.status_code == 401
+
+        # 3. Regular user cannot access admin endpoints -> 403
+        forbidden = client.get(
+            "/admin/overview",
+            headers={"Authorization": f"Bearer {user_token}"},
+        )
+        assert forbidden.status_code == 403
+
+        # 4. Seeded admin can sign in and access overview, users, and insights
+        admin_login = client.post(
+            "/auth/login",
+            json={"identifier": ADMIN_EMAIL, "password": ADMIN_PASSWORD},
+        )
+        assert admin_login.status_code == 200
+        admin_token = admin_login.json()["token"]
+        assert admin_login.json()["user"]["role"] == "admin"
+
+        users_res = client.get(
+            "/auth/users",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert users_res.status_code == 200
+        usernames = [u["username"] for u in users_res.json()]
+        assert "rohit_learner" in usernames
+
+        ov_res = client.get(
+            "/admin/overview",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert ov_res.status_code == 200
+        assert "totals" in ov_res.json()
+
+        insights_res = client.get(
+            f"/admin/users/{user['user_id']}/insights",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert insights_res.status_code == 200
+        assert insights_res.json()["user"]["username"] == "rohit_learner"
+
+        # 5. Add a custom diagnostic question
+        cq_res = client.post(
+            "/questions/custom",
+            json={
+                "created_by": "rohit_learner",
+                "track": "B.Tech (Engineering)",
+                "subject": "Custom OS Lab",
+                "concept_name": "Deadlock Prevention",
+                "question_text": "Which Coffman condition is broken by imposing a strict total ordering on resource acquisition?",
+                "options": {
+                    "A": "Circular Wait",
+                    "B": "Mutual Exclusion",
+                    "C": "Hold and Wait",
+                    "D": "No Preemption",
+                },
+                "correct_option": "A",
+                "explanation": "Total resource ordering prevents cycles in the resource-allocation graph.",
+                "misconception_name": "Coffman Condition Confusion",
+            },
+        )
+        assert cq_res.status_code == 201
+        cq = cq_res.json()
+        assert cq["subject"] == "Custom OS Lab"
+        assert cq["track"] == "B.Tech (Engineering)"
+
+        # 4. Start a session filtered to the custom subject and verify it is selected
+        sess_res = client.post(
+            "/sessions/start",
+            json={
+                "learner_name": "rohit_learner",
+                "track_filter": "B.Tech (Engineering)",
+                "subject_filters": ["Custom OS Lab"],
+                "max_questions": 2,
+                "strategy": "active_eig",
+            },
+        )
+        assert sess_res.status_code == 201
+        q = sess_res.json()["next_question"]
+        assert q["question_id"] == cq["question_id"]
+        assert q["subject"] == "Custom OS Lab"

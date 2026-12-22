@@ -77,6 +77,13 @@ export const ArrowRightIcon = ({ className }) => (
   </Base>
 );
 
+export const ArrowLeftIcon = ({ className }) => (
+  <Base className={className}>
+    <path d="M19 12H5" />
+    <path d="m12 19-7-7 7-7" />
+  </Base>
+);
+
 export const ClockIcon = ({ className }) => (
   <Base className={className}>
     <circle cx="12" cy="12" r="10" />

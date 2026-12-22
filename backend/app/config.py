@@ -6,10 +6,40 @@ import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[2]
+
+
+def _load_dotenv_file(env_path: Path) -> None:
+    """Populate os.environ from a local .env file without extra dependencies."""
+    if not env_path.is_file():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key:
+            os.environ.setdefault(key, value)
+
+
+_load_dotenv_file(BASE_DIR / "backend" / ".env")
+_load_dotenv_file(BASE_DIR / ".env")
+
 DATA_DIR = Path(os.getenv("EEDI_DATA_DIR", str(BASE_DIR / "data")))
 QUESTIONS_CSV = Path(os.getenv("EEDI_QUESTIONS_CSV", str(DATA_DIR / "sample_eedi_mini.csv")))
 RESPONSES_CSV = Path(os.getenv("EEDI_RESPONSES_CSV", str(DATA_DIR / "sample_student_responses.csv")))
 DB_PATH = Path(os.getenv("EEDI_DB_PATH", str(BASE_DIR / "backend" / "data" / "diagnostic.db")))
+
+# Supabase cloud database settings (loaded from backend/.env)
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
+
+# Auth & seeded admin settings (loaded from backend/.env)
+AUTH_SECRET = os.getenv("AUTH_SECRET", "diagnostiq-dev-secret-change-in-prod").strip()
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@diagnostiq.local").strip().lower()
+ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "Admin").strip()
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123").strip()
 
 # Default 2PL IRT hyperparameters
 IRT_THETA_MIN = -3.5

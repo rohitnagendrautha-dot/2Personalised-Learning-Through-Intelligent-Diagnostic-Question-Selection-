@@ -35,10 +35,16 @@ from ml.selector import ActiveDiagnosticSelector, CoverageConstraints
 def test_load_default_canonical_dataset() -> None:
     ds = load_dataset()
     assert ds.source == "canonical_csv"
-    assert len(ds.questions) == 48
-    assert len(ds.responses) >= 2000
-    assert len(ds.concepts) == 12
-    assert len(ds.misconceptions) >= 20
+    assert len(ds.questions) == 120
+    assert len(ds.responses) >= 3500
+    assert len(ds.concepts) == 28
+    assert len(ds.misconceptions) >= 38
+    assert set(ds.tracks) == {
+        "B.Tech (Engineering)",
+        "GATE CS (2024 & 2025)",
+        "Intermediate (Inter 11-12)",
+        "School Foundation",
+    }
 
 
 def test_generate_and_cache_synthetic_fallback(tmp_path: Path) -> None:

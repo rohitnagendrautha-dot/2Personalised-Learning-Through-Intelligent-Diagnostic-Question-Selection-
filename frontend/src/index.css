@@ -3,8 +3,24 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+
   body {
+    background-color: #141415;
+    color: #a1a1a6;
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1, h2, h3, h4 {
+    color: #ededed;
+    font-weight: 500;
+  }
+
+  input, select, textarea {
+    color-scheme: dark;
   }
 }
 
@@ -13,5 +29,81 @@
 }
 
 .card {
-  @apply rounded-2xl border border-slate-200/90 bg-white shadow-sm;
+  @apply rounded-xl border border-hairline bg-surface;
+}
+
+.card-subtle {
+  @apply rounded-lg border border-hairline bg-raised;
+}
+
+.keycap {
+  @apply inline-flex items-center justify-center rounded border border-hairline-strong bg-raised px-1.5 py-0.5 font-mono text-[11px] font-medium text-ink-secondary;
+}
+
+/* Quiet semantic tags (no glow, sentence case) */
+.tag-accent {
+  @apply inline-flex items-center gap-1.5 rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent;
+}
+
+.tag-warn {
+  @apply inline-flex items-center gap-1.5 rounded-md border border-warn-border bg-warn-soft px-2 py-0.5 text-xs font-medium text-warn;
+}
+
+.tag-danger {
+  @apply inline-flex items-center gap-1.5 rounded-md border border-danger-border bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger;
+}
+
+.tag-neutral {
+  @apply inline-flex items-center gap-1.5 rounded-md border border-hairline bg-raised px-2 py-0.5 text-xs font-medium text-ink-secondary;
+}
+
+/* Back-compat aliases during transition */
+.pill-emerald {
+  @apply tag-accent;
+}
+.pill-cyan {
+  @apply tag-neutral;
+}
+.pill-amber {
+  @apply tag-warn;
+}
+.pill-rose {
+  @apply tag-danger;
+}
+
+/* Quiet scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0f0f10;
+}
+::-webkit-scrollbar-thumb {
+  background: #2b2b2e;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a3a3f;
+}
+
+/* Recharts graphite axis & tooltip styling */
+.recharts-cartesian-axis-tick-value {
+  fill: #85858b !important;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+.recharts-legend-item-text {
+  color: #a1a1a6 !important;
+  font-size: 12px;
+}
+.recharts-cartesian-grid line {
+  stroke: rgba(237, 237, 237, 0.06) !important;
+}
+.recharts-default-tooltip {
+  background-color: #19191b !important;
+  border: 1px solid rgba(237, 237, 237, 0.14) !important;
+  border-radius: 8px !important;
+  color: #ededed !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
 }

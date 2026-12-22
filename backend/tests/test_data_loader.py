@@ -7,11 +7,11 @@ from app.data_loader import load_dataset
 
 def test_default_dataset_loads_cleanly() -> None:
     ds = load_dataset()
-    assert len(ds.questions) == 48
-    assert len(ds.concepts) == 12
-    assert len(ds.subjects) == 4
-    assert len(ds.responses) >= 2000
-    assert len(ds.misconceptions) >= 18
+    assert len(ds.questions) == 120
+    assert len(ds.concepts) == 28
+    assert len(ds.subjects) == 16
+    assert len(ds.responses) >= 3500
+    assert len(ds.misconceptions) >= 38
 
 
 def test_every_distractor_has_misconception_mapping() -> None:

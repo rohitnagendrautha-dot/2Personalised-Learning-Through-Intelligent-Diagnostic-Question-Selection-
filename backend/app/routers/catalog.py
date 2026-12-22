@@ -40,6 +40,7 @@ def list_concepts(request: Request) -> ConceptsResponse:
 @router.get("/questions", response_model=list[QuestionCatalogItem])
 def list_questions(
     request: Request,
+    track: str | None = Query(default=None),
     subject: str | None = Query(default=None),
     concept_id: str | None = Query(default=None),
     search: str | None = Query(default=None),
@@ -49,17 +50,20 @@ def list_questions(
     q_search = search.strip().lower() if search else None
 
     for q in engine.dataset.questions:
+        if track and track != "All Tracks" and q.track != track:
+            continue
         if subject and subject != "All Subjects" and q.subject != subject:
             continue
         if concept_id and q.concept_id != concept_id:
             continue
-        if q_search and q_search not in q.question_text.lower() and q_search not in q.concept_name.lower() and q_search not in q.question_id.lower():
+        if q_search and q_search not in q.question_text.lower() and q_search not in q.concept_name.lower() and q_search not in q.question_id.lower() and q_search not in q.track.lower():
             continue
         params = engine.irt.get_item_params(q.question_id)
         summary = q.historical_summary
         results.append(
             QuestionCatalogItem(
                 question_id=q.question_id,
+                track=q.track,
                 subject=q.subject,
                 concept_id=q.concept_id,
                 concept_name=q.concept_name,

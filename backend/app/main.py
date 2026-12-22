@@ -8,8 +8,9 @@ from typing import AsyncIterator
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
-from app.config import CORS_ORIGINS, DATA_DIR, DB_PATH, QUESTIONS_CSV, RESPONSES_CSV
+from app.config import BASE_DIR, CORS_ORIGINS, DATA_DIR, DB_PATH, QUESTIONS_CSV, RESPONSES_CSV
 from app.engine import DiagnosticEngine
 from app.ml_service import DiagnosticMLService
 from app.routers import analytics, catalog, diagnostic, health, sessions
@@ -56,13 +57,17 @@ def create_app(
     app.include_router(sessions.router)
     app.include_router(analytics.router)
 
-    @app.get("/")
-    def root() -> dict[str, str]:
-        return {
-            "service": "PS-EDU-04 Adaptive Diagnostic Learning API",
-            "docs": "/docs",
-            "health": "/api/health",
-        }
+    frontend_dist = BASE_DIR / "frontend" / "dist"
+    if (frontend_dist / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=str(frontend_dist), html=True), name="frontend")
+    else:
+        @app.get("/")
+        def root() -> dict[str, str]:
+            return {
+                "service": "PS-EDU-04 Adaptive Diagnostic Learning API",
+                "docs": "/docs",
+                "health": "/api/health",
+            }
 
     return app
 
